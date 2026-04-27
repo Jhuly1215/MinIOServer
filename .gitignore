@@ -1,0 +1,9 @@
+# Data and logs
+data/
+logs/
+
+# Sensitive information
+.env
+
+# Docker
+.docker/

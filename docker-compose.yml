@@ -1,0 +1,76 @@
+name: minio-standalone
+
+services:
+  minio:
+    image: minio/minio:RELEASE.2025-01-20T14-49-07Z
+    container_name: minio-server
+    restart: unless-stopped
+
+    command:
+      - server
+      - /data
+      - --address
+      - ":9000"
+      - --console-address
+      - ":9001"
+
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      MINIO_SERVER_URL: ${MINIO_SERVER_URL}
+      MINIO_BROWSER_REDIRECT_URL: ${MINIO_BROWSER_REDIRECT_URL}
+
+    volumes:
+      - ./data:/data
+
+    ports:
+      - "127.0.0.1:${MINIO_API_PORT}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT}:9001"
+
+    networks:
+      - minio-net
+
+  minio-init:
+    image: minio/mc:RELEASE.2025-01-17T23-25-50Z
+    container_name: minio-init
+    depends_on:
+      - minio
+
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      MINIO_BUCKET_LOKI: ${MINIO_BUCKET_LOKI}
+      MINIO_BUCKET_TEMPO: ${MINIO_BUCKET_TEMPO}
+
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -e
+
+        echo "Esperando a que MinIO esté disponible..."
+
+        until /usr/bin/mc alias set local http://minio:9000 "$${MINIO_ROOT_USER}" "$${MINIO_ROOT_PASSWORD}"; do
+          echo "MinIO aún no está listo. Reintentando en 5 segundos..."
+          sleep 5
+        done
+
+        echo "Creando buckets si no existen..."
+
+        /usr/bin/mc mb -p "local/$${MINIO_BUCKET_LOKI}" || true
+        /usr/bin/mc mb -p "local/$${MINIO_BUCKET_TEMPO}" || true
+
+        echo "Buckets disponibles:"
+        /usr/bin/mc ls local
+
+        echo "Inicialización completada."
+
+    networks:
+      - minio-net
+
+    profiles:
+      - setup
+
+networks:
+  minio-net:
+    name: minio-standalone-net
