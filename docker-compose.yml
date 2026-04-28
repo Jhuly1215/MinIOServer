@@ -27,6 +27,10 @@ services:
       - "127.0.0.1:${MINIO_API_PORT}:9000"
       - "127.0.0.1:${MINIO_CONSOLE_PORT}:9001"
 
+    extra_hosts:
+      - "minio.ecofuturo.com.bo:host-gateway"
+      - "minio-console.ecofuturo.com.bo:host-gateway"
+
     networks:
       - minio-net
 
